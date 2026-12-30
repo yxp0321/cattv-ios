@@ -1,0 +1,49 @@
+name: Build CatTV iOS IPA (免费免证书)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解压源码
+        run: |
+          unzip -q -o CatTV-iOS-Source.zip
+
+      - name: 安装 XcodeGen 并生成工程
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: 编译并打包 ad-hoc IPA（无需签名证书）
+        working-directory: ios
+        run: |
+          set -o pipefail
+          ROOT="$PWD"
+          mkdir -p build
+          xcodebuild -project CatTV-iOS.xcodeproj -scheme CatTV \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$ROOT/build/derived" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES \
+            build | tee build/build.log
+          APP="$ROOT/build/derived/Build/Products/Release-iphoneos/CatTV.app"
+          test -d "$APP" || { echo "未找到 $APP"; exit 1; }
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qr "$ROOT/build/CatTV-adhoc.ipa" Payload)
+          ls -lh "$ROOT/build/CatTV-adhoc.ipa"
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatTV-iOS-IPA
+          path: ios/build/CatTV-adhoc.ipa
+          retention-days: 30

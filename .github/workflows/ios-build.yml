@@ -15,6 +15,7 @@ jobs:
         run: |
           python3 -c 'import base64; open("CatTV-iOS-Source.zip","wb").write(base64.b64decode(open("cattv_source.txt").read()))'
           unzip -q -o CatTV-iOS-Source.zip
+          python3 -c 'p="ios/project.yml"; s=open(p).read().replace("CODE_SIGN_IDENTITY: \"-\"", "CODE_SIGN_IDENTITY: \"\"\n        CODE_SIGNING_ALLOWED: NO\n        AD_HOC_CODE_SIGNING_ALLOWED: NO"); open(p,"w").write(s)'
 
       - name: 安装 XcodeGen 并生成工程
         working-directory: ios
@@ -22,7 +23,7 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      - name: 编译并打包 ad-hoc IPA（无需签名证书）
+      - name: 编译并打包未签名 IPA（由 Sideloadly 自动签名）
         working-directory: ios
         run: |
           set -o pipefail
@@ -32,8 +33,11 @@ jobs:
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$ROOT/build/derived" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build | tee build/build.log
           APP="$ROOT/build/derived/Build/Products/Release-iphoneos/CatTV.app"
           test -d "$APP" || { echo "未找到 $APP"; exit 1; }

@@ -13,6 +13,7 @@ jobs:
 
       - name: 解压源码
         run: |
+          python3 -c 'import base64; open("CatTV-iOS-Source.zip","wb").write(base64.b64decode(open("cattv_source.txt").read()))'
           unzip -q -o CatTV-iOS-Source.zip
 
       - name: 安装 XcodeGen 并生成工程

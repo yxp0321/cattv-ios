@@ -21,7 +21,7 @@ workflows:
           xcodegen generate
       - name: 编译并打包未签名 IPA（由 Sideloadly 自动签名）
         script: |
-          set -o pipefail
+          set -eo pipefail
           cd ios
           mkdir -p "$CM_BUILD_DIR/build"
           xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
@@ -36,6 +36,7 @@ workflows:
             build | tee "$CM_BUILD_DIR/build/build.log"
           APP="$CM_BUILD_DIR/build/derived/Build/Products/Release-iphoneos/CatTV.app"
           test -d "$APP" || { echo "未找到 $APP"; exit 1; }
+          test -f "$APP/CatTV" || { echo "未找到可执行文件 $APP/CatTV"; exit 1; }
           mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
           cp -R "$APP" "$CM_BUILD_DIR/build/ipa/Payload/"
           (cd "$CM_BUILD_DIR/build/ipa" && zip -qr "$CM_BUILD_DIR/build/CatTV-adhoc.ipa" Payload)

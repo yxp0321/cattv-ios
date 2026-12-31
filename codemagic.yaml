@@ -1,0 +1,45 @@
+workflows:
+  cattv-ios-ipa:
+    name: CatTV iOS IPA (免费免证书)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: CatTV-iOS.xcodeproj
+        XCODE_SCHEME: CatTV
+    scripts:
+      - name: 解压源码并关闭签名设置
+        script: |
+          python3 -c 'import base64; open("CatTV-iOS-Source.zip","wb").write(base64.b64decode(open("cattv_source.txt").read()))'
+          unzip -q -o CatTV-iOS-Source.zip
+          python3 -c 'p="ios/project.yml"; s=open(p).read().replace("CODE_SIGN_IDENTITY: \"-\"", "CODE_SIGN_IDENTITY: \"\"\n        CODE_SIGNING_ALLOWED: NO\n        AD_HOC_CODE_SIGNING_ALLOWED: NO"); open(p,"w").write(s)'
+      - name: 生成 Xcode 工程
+        script: |
+          cd ios
+          brew install xcodegen
+          xcodegen generate
+      - name: 编译并打包未签名 IPA（由 Sideloadly 自动签名）
+        script: |
+          set -o pipefail
+          cd ios
+          mkdir -p "$CM_BUILD_DIR/build"
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build/derived" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build | tee "$CM_BUILD_DIR/build/build.log"
+          APP="$CM_BUILD_DIR/build/derived/Build/Products/Release-iphoneos/CatTV.app"
+          test -d "$APP" || { echo "未找到 $APP"; exit 1; }
+          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
+          cp -R "$APP" "$CM_BUILD_DIR/build/ipa/Payload/"
+          (cd "$CM_BUILD_DIR/build/ipa" && zip -qr "$CM_BUILD_DIR/build/CatTV-adhoc.ipa" Payload)
+          ls -lh "$CM_BUILD_DIR/build/CatTV-adhoc.ipa"
+    artifacts:
+      - build/CatTV-adhoc.ipa
+      - build/build.log

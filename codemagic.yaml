@@ -41,6 +41,8 @@ workflows:
           cp -R "$APP" "$CM_BUILD_DIR/build/ipa/Payload/"
           (cd "$CM_BUILD_DIR/build/ipa" && zip -qr "$CM_BUILD_DIR/build/CatTV-adhoc.ipa" Payload)
           ls -lh "$CM_BUILD_DIR/build/CatTV-adhoc.ipa"
+          (cd "$CM_BUILD_DIR/build" && zip -q CatTV-iOS-IPA.zip CatTV-adhoc.ipa)
     artifacts:
       - build/CatTV-adhoc.ipa
+      - build/CatTV-iOS-IPA.zip
       - build/build.log
